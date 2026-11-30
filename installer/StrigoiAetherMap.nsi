@@ -5,11 +5,14 @@ Unicode true
 !include "FileFunc.nsh"
 !include "x64.nsh"
 
-!ifndef PAYLOAD
-  !error "Define PAYLOAD as the complete prepared portable folder."
+!ifndef BUNDLE
+  !error "Define BUNDLE as the prepared payload ZIP."
+!endif
+!ifndef UPDATE_HELPER
+  !error "Define UPDATE_HELPER as the compiled transaction helper."
 !endif
 !ifndef OUTPUT
-  !define OUTPUT "StrigoiAetherMap-Setup-0.10.0-beta.19.exe"
+  !define OUTPUT "StrigoiAetherMap-Setup-0.10.0-beta.20.exe"
 !endif
 !ifndef UNINSTALL_MANIFEST
   !error "Generate the exact installed-file removal manifest first."
@@ -33,11 +36,12 @@ RequestExecutionLevel user
 ManifestDPIAware true
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
-BrandingText "Azphelumbra · 0.10.0-beta.19"
-VIProductVersion "0.10.0.19"
+BrandingText "Azphelumbra · 0.10.0-beta.20"
+VIProductVersion "0.10.0.20"
 VIAddVersionKey /LANG=1033 "ProductName" "Azphelumbra"
 VIAddVersionKey /LANG=1033 "FileDescription" "Azphelumbra installer"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.10.0-beta.19"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.10.0-beta.20"
+AllowSkipFiles off
 VIAddVersionKey /LANG=1033 "LegalCopyright" "2026 Strigoi Aether Map contributors"
 !define MUI_ICON "..\app\assets\azphelumbra.ico"
 !define MUI_UNICON "..\app\assets\azphelumbra.ico"
@@ -98,9 +102,21 @@ LangString Unsupported ${LANG_SPANISHINTERNATIONAL} "Esta aplicación requiere W
 LangString SilentTerms ${LANG_PORTUGUESEBR} "A instalação silenciosa exige /ACCEPTTERMS após a leitura dos termos."
 LangString SilentTerms ${LANG_ENGLISH} "Silent installation requires /ACCEPTTERMS after reviewing the terms."
 LangString SilentTerms ${LANG_SPANISHINTERNATIONAL} "Lee los términos y usa /ACCEPTTERMS para la instalación silenciosa."
-LangString CloseApp ${LANG_PORTUGUESEBR} "Feche o Strigoi Aether Map e tente novamente."
-LangString CloseApp ${LANG_ENGLISH} "Close Strigoi Aether Map and try again."
-LangString CloseApp ${LANG_SPANISHINTERNATIONAL} "Cierra Azphelumbra e inténtalo de nuevo."
+LangString CloseApp ${LANG_PORTUGUESEBR} "Feche o Azphelumbra e seus overlays, inclusive pelo ícone da bandeja. Depois clique em Tentar novamente."
+LangString CloseApp ${LANG_ENGLISH} "Close Azphelumbra and its overlays, including from the system tray. Then click Retry."
+LangString CloseApp ${LANG_SPANISHINTERNATIONAL} "Cierra Azphelumbra y sus overlays, incluso desde la bandeja del sistema. Luego pulsa Reintentar."
+LangString UpdateFailed ${LANG_PORTUGUESEBR} "A instalação foi interrompida. Confira as permissões e o espaço livre, feche programas que possam estar usando a pasta e tente novamente. Se o erro mencionar SHA-256 ou ZIP, baixe o instalador oficial novamente."
+LangString UpdateFailed ${LANG_ENGLISH} "Setup was interrupted. Check permissions and free space, close programs that may be using the folder, and retry. If the error mentions SHA-256 or ZIP, download the official installer again."
+LangString UpdateFailed ${LANG_SPANISHINTERNATIONAL} "Se interrumpió la instalación. Revisa los permisos y el espacio libre, cierra los programas que usen la carpeta y vuelve a intentarlo. Si el error menciona SHA-256 o ZIP, descarga de nuevo el instalador oficial."
+LangString RecoveryPending ${LANG_PORTUGUESEBR} "A recuperação ainda está pendente. O backup foi mantido. Libere a pasta indicada no log e tente novamente para recuperar a instalação anterior."
+LangString RecoveryPending ${LANG_ENGLISH} "Recovery is still pending and the backup was kept. Release the folder shown in the log and retry to recover the previous installation."
+LangString RecoveryPending ${LANG_SPANISHINTERNATIONAL} "La recuperación sigue pendiente y se conservó la copia de seguridad. Libera la carpeta indicada en el registro y reintenta para recuperar la instalación anterior."
+LangString TempFailed ${LANG_PORTUGUESEBR} "Não foi possível preparar os arquivos temporários. Confira o espaço livre e as permissões da pasta temporária do Windows."
+LangString TempFailed ${LANG_ENGLISH} "Setup could not prepare its temporary files. Check free space and permissions on the Windows temporary folder."
+LangString TempFailed ${LANG_SPANISHINTERNATIONAL} "No se pudieron preparar los archivos temporales. Revisa el espacio libre y los permisos de la carpeta temporal de Windows."
+LangString UpdateBusy ${LANG_PORTUGUESEBR} "Outra atualização do Azphelumbra está em andamento. Aguarde sua conclusão e tente novamente."
+LangString UpdateBusy ${LANG_ENGLISH} "Another Azphelumbra update is in progress. Wait for it to finish and retry."
+LangString UpdateBusy ${LANG_SPANISHINTERNATIONAL} "Hay otra actualización de Azphelumbra en curso. Espera a que termine y reintenta."
 LangString ReshantaSetup ${LANG_PORTUGUESEBR} "Preparando o mapa de Lower Reshanta..."
 LangString ReshantaSetup ${LANG_ENGLISH} "Preparing the Lower Reshanta map..."
 LangString ReshantaSetup ${LANG_SPANISHINTERNATIONAL} "Preparando el mapa de Lower Reshanta..."
@@ -109,6 +125,11 @@ LangString ReshantaRetry ${LANG_ENGLISH} "The Lower Reshanta map download requir
 LangString ReshantaRetry ${LANG_SPANISHINTERNATIONAL} "La descarga del mapa de Lower Reshanta requiere conexión. Vuelve a intentarlo o finaliza la instalación y usa Descargar mapa en Siege Command."
 Var DefaultLanguage
 Var SeedDirectory
+Var InstallLog
+Var InstallStatus
+Var InstallDiagnostic
+Var InstallMessage
+Var BundleReady
 
 Function .onInit
   SetShellVarContext current
@@ -151,27 +172,112 @@ Function .onInit
   !endif
 FunctionEnd
 
+Function .onInstFailed
+  ; Native NSIS decompression/write failures abort before the helper can capture a Win32 code.
+  ClearErrors
+  FileOpen $0 "$InstallLog" a
+  ${IfNot} ${Errors}
+    FileWrite $0 "NSIS: installation terminated. See the preceding phase and diagnostic.$\r$\n"
+    FileClose $0
+  ${EndIf}
+FunctionEnd
+
+Function InstallRuntime
+  !ifdef TEST_BUILD
+    StrCpy $0 "$TEMP\AzphelumbraInstallerTest"
+  !else
+    StrCpy $0 "$LOCALAPPDATA\Azphelumbra\InstallerLogs"
+  !endif
+  CreateDirectory "$0"
+  ClearErrors
+  GetTempFileName $InstallLog "$0"
+  ${If} ${Errors}
+    ClearErrors
+    GetTempFileName $InstallLog "$TEMP"
+  ${EndIf}
+  DetailPrint "Log: $InstallLog"
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  StrCpy $BundleReady 0
+  setup_retry:
+    StrCpy $InstallStatus 4
+    StrCpy $InstallMessage "$(TempFailed)"
+    StrCpy $InstallDiagnostic "$PLUGINSDIR"
+    ClearErrors
+    FileOpen $0 "$InstallLog" a
+    ${IfNot} ${Errors}
+      FileWrite $0 "Azphelumbra 0.10.0-beta.20: preparing setup (NSIS)$\r$\n"
+      FileClose $0
+    ${EndIf}
+    SetOverwrite try
+    ClearErrors
+    File /oname=InstallPayload.exe "${UPDATE_HELPER}"
+    IfErrors setup_failed
+    nsExec::ExecToStack '"$PLUGINSDIR\InstallPayload.exe" check "$InstallLog"'
+    Pop $InstallStatus
+    Pop $InstallDiagnostic
+    ${If} $InstallStatus != 0
+      Goto helper_failed
+    ${EndIf}
+    ${If} $BundleReady == 0
+      StrCpy $InstallStatus 4
+      StrCpy $InstallDiagnostic "$PLUGINSDIR\payload.zip"
+      ClearErrors
+      File /oname=payload.zip "${BUNDLE}"
+      IfErrors setup_failed
+      StrCpy $InstallDiagnostic "$PLUGINSDIR\Uninstall.exe"
+      ClearErrors
+      WriteUninstaller "$PLUGINSDIR\Uninstall.exe"
+      IfErrors setup_failed
+      StrCpy $BundleReady 1
+    ${EndIf}
+    DetailPrint "$(AppSection)"
+    nsExec::ExecToStack '"$PLUGINSDIR\InstallPayload.exe" install "$INSTDIR" "$PLUGINSDIR\payload.zip" "$PLUGINSDIR\Uninstall.exe" "$InstallLog"'
+    Pop $InstallStatus
+    Pop $InstallDiagnostic
+    ${If} $InstallStatus == 0
+      SetOverwrite on
+      SetOutPath "$INSTDIR"
+      Return
+    ${EndIf}
+    ${If} $InstallStatus == 11
+      StrCpy $BundleReady 0
+    ${EndIf}
+  helper_failed:
+    StrCpy $InstallMessage "$(UpdateFailed)"
+    ${If} $InstallStatus == 10
+      StrCpy $InstallMessage "$(CloseApp)"
+    ${ElseIf} $InstallStatus == 13
+      StrCpy $InstallMessage "$(RecoveryPending)"
+    ${ElseIf} $InstallStatus == 14
+      StrCpy $InstallMessage "$(UpdateBusy)"
+    ${EndIf}
+  setup_failed:
+    DetailPrint "Setup ($InstallStatus): $InstallDiagnostic"
+    ClearErrors
+    FileOpen $0 "$InstallLog" a
+    ${IfNot} ${Errors}
+      FileWrite $0 "Setup ($InstallStatus): $InstallDiagnostic$\r$\n"
+      FileClose $0
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$InstallMessage$\r$\n$\r$\n$InstallDiagnostic$\r$\nLog: $InstallLog" /SD IDCANCEL IDRETRY setup_retry
+    ${If} $InstallStatus == "error"
+    ${OrIf} $InstallStatus == "timeout"
+      StrCpy $InstallStatus 4
+    ${EndIf}
+    SetErrorLevel $InstallStatus
+    Abort
+FunctionEnd
+
 Section "$(AppSection)" Core
   SectionIn RO
-  SetOutPath "$INSTDIR"
-  SetOverwrite on
-  ClearErrors
-  File /r "${PAYLOAD}\*.*"
-  ${If} ${Errors}
-    MessageBox MB_OK|MB_ICONSTOP "$(CloseApp)" /SD IDOK
-    SetErrorLevel 4
-    Abort
-  ${EndIf}
-  FileOpen $0 "$INSTDIR\.strigoi-install-owned" w
-  FileWrite $0 "StrigoiAetherMap-0.10.0-beta.19"
-  FileClose $0
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  Call InstallRuntime
   WriteRegStr HKCU "${REGKEY}" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${REGKEY}" "TermsVersion" "1.2"
   WriteRegStr HKCU "${REGKEY}" "TermsSHA256" "${TERMS_HASH}"
   WriteRegStr HKCU "${REGKEY}" "InstallerLanguage" "$DefaultLanguage"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayName" "Azphelumbra"
-  WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "0.10.0-beta.19"
+  WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "0.10.0-beta.20"
   WriteRegStr HKCU "${UNINSTALLKEY}" "Publisher" "Thoth Worlds"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayIcon" "$INSTDIR\StrigoiAetherMap.exe"
   WriteRegStr HKCU "${UNINSTALLKEY}" "InstallLocation" "$INSTDIR"
@@ -182,10 +288,12 @@ Section "$(AppSection)" Core
   !ifdef TEST_BUILD
     StrCpy $SeedDirectory "$INSTDIR\test-user-data"
   !endif
-  CreateDirectory "$SeedDirectory"
-  FileOpen $0 "$SeedDirectory\installation.json" w
-  FileWrite $0 '{$\"default_language$\":$\"$DefaultLanguage$\",$\"terms_version$\":$\"1.2$\",$\"terms_sha256$\":$\"${TERMS_HASH}$\"}'
-  FileClose $0
+  nsExec::ExecToStack '"$PLUGINSDIR\InstallPayload.exe" seed "$SeedDirectory" "$DefaultLanguage" "${TERMS_HASH}" "$InstallLog"'
+  Pop $0
+  Pop $1
+  ${If} $0 != 0
+    DetailPrint "Language seed ($0): $1"
+  ${EndIf}
   !ifndef TEST_BUILD
     Delete "$DESKTOP\Strigoi Aether Map.lnk"
     Delete "$SMPROGRAMS\Strigoi Aether Map\Strigoi Aether Map.lnk"
