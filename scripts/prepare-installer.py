@@ -1,13 +1,29 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Build the language RTFs and a safe exact-file uninstall manifest, then NSIS."""
+"""Build the verified Windows payload, the transaction helper and the NSIS installer."""
 from pathlib import Path
-import argparse,hashlib,subprocess
+import argparse
+import hashlib
+import os
+import subprocess
+import zipfile
+
+
+# Qt imports in strigoi.spec and the dependencies/plugins in the beta.19 Windows runtime.
+REQUIRED_QT_DLLS = {
+    'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Network.dll', 'Qt6OpenGL.dll', 'Qt6Pdf.dll',
+    'Qt6Qml.dll', 'Qt6QmlMeta.dll', 'Qt6QmlModels.dll', 'Qt6QmlWorkerScript.dll',
+    'Qt6Quick.dll', 'Qt6Svg.dll', 'Qt6SvgWidgets.dll', 'Qt6VirtualKeyboard.dll',
+    'Qt6WebSockets.dll', 'Qt6Widgets.dll',
+}
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--payload',type=Path,required=True)
 parser.add_argument('--output',type=Path,required=True)
 parser.add_argument('--compiler',type=Path,required=True)
 parser.add_argument('--test-build',action='store_true')
+parser.add_argument('--csharp-compiler', type=Path, default=(
+    Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+))
 args=parser.parse_args()
 source=Path(__file__).resolve().parents[1]
 payload=args.payload.resolve()
@@ -34,6 +50,32 @@ for language in languages:
 manifest=build/'uninstall-files.nsh'
 files=sorted(p.relative_to(payload) for p in payload.rglob('*') if p.is_file())
 dirs=sorted((p.relative_to(payload) for p in payload.rglob('*') if p.is_dir()),key=lambda p:len(p.parts),reverse=True)
+
+qt = Path('_internal/PySide6')
+required = {qt / name for name in REQUIRED_QT_DLLS}
+required.add(qt / 'plugins/platforms/qwindows.dll')
+missing = required.difference(files)
+if missing:
+    parser.error('Missing Qt runtime files: ' + ', '.join(str(path) for path in sorted(missing)))
+
+bundle = build / 'payload.zip'
+hashes = []
+with zipfile.ZipFile(bundle, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
+    for path in files:
+        with (payload / path).open('rb') as stream:
+            digest_hex = hashlib.file_digest(stream, 'sha256').hexdigest()
+        hashes.append(f'{digest_hex}\t{path.as_posix()}\n')
+        archive.write(payload / path, path.as_posix())
+    archive.writestr('azphelumbra-payload.sha256', ''.join(hashes))
+
+helper = build / 'InstallPayload.exe'
+compiler = args.csharp_compiler
+subprocess.run([
+    str(compiler), '/nologo', '/optimize+', '/platform:x64', f'/out:{helper}',
+    f'/reference:{compiler.parent / "System.IO.Compression.dll"}',
+    f'/reference:{compiler.parent / "System.IO.Compression.FileSystem.dll"}',
+    str(source / 'installer/InstallPayload.cs'),
+], check=True)
 def nsis_path(path):
     value=str(path)
     assert not any(c in value for c in ['$', '"', '\r', '\n']),value
@@ -41,7 +83,8 @@ def nsis_path(path):
 manifest.write_text('; Generated exact owned files; never RMDir /r\n'+
     '\n'.join(f'Delete "$INSTDIR\\{nsis_path(p)}"' for p in files)+'\n'+
     '\n'.join(f'RMDir "$INSTDIR\\{nsis_path(p)}"' for p in dirs)+'\n',encoding='utf-8-sig')
-arguments=[str(args.compiler),'/V2',f'/DPAYLOAD={payload}',f'/DOUTPUT={args.output.resolve()}',
+arguments=[str(args.compiler),'/V2',f'/DOUTPUT={args.output.resolve()}',
+           f'/DBUNDLE={bundle}', f'/DUPDATE_HELPER={helper}',
            f'/DUNINSTALL_MANIFEST={manifest}',f'/DTERMS_HASH={digest.hexdigest()}']
 if args.test_build:arguments.append('/DTEST_BUILD')
 # Localized license files are resolved relative to the script.

@@ -1,11 +1,16 @@
 name: Validate Windows installer
 on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'hotfix/installer-*'
   pull_request:
     paths:
       - 'app/**'
       - 'installer/**'
       - 'scripts/prepare-installer.py'
       - 'scripts/check-clean-installer.ps1'
+      - 'scripts/check-installer-recovery.py'
       - 'strigoi.spec'
       - 'requirements-lock.txt'
       - '.github/workflows/windows-installer.yml'
@@ -41,8 +46,34 @@ jobs:
           Copy-Item LICENSE,LICENSE-NOTICE.md,THIRD_PARTY.md,README.md,README.en-US.md -Destination $payload
           Copy-Item docs,third-party-notices -Destination $payload -Recurse
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
-          python scripts/prepare-installer.py --payload $payload --output "$output/Setup.exe" --compiler $compiler
+          $version = python -c 'from app import __version__; print(__version__)'
+          $setup = "$output/StrigoiAetherMap-Setup-$version.exe"
+          python scripts/prepare-installer.py --payload $payload --output $setup --compiler $compiler
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Install, launch, reinstall, and uninstall
+          "SETUP_PATH=$setup" >> $env:GITHUB_ENV
+      - name: Exercise transaction failures and recovery
         run: |
-          & ./scripts/check-clean-installer.ps1 -Setup "$env:RUNNER_TEMP/azphelumbra-build/Setup.exe"
+          python scripts/check-installer-recovery.py --helper "$env:RUNNER_TEMP/azphelumbra-build/installer-build/InstallPayload.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate clean install, launch, reinstall, beta.19 upgrade and uninstall
+        run: |
+          $previous = Join-Path $env:RUNNER_TEMP 'beta19.exe'
+          $old = 'https://github.com/jpgalvao-architect/strigoi-aether-map/releases/download/v0.10.0-beta.19/StrigoiAetherMap-Setup-0.10.0-beta.19.exe'
+          Invoke-WebRequest -Uri $old -OutFile $previous
+          if ((Get-FileHash -LiteralPath $previous).Hash -ne 'bc705fda9b18d72c3e5ea8f388ca03c8ef099fa463f366beef0186364d3020af') { throw 'beta.19 SHA-256 mismatch' }
+          & ./scripts/check-clean-installer.ps1 -Setup $env:SETUP_PATH -PreviousSetup $previous
+      - name: Generate release checksum
+        run: |
+          $hash = (Get-FileHash -LiteralPath $env:SETUP_PATH).Hash.ToLowerInvariant()
+          $name = Split-Path $env:SETUP_PATH -Leaf
+          $signature = (Get-AuthenticodeSignature -LiteralPath $env:SETUP_PATH).Status
+          Write-Output "$name | SHA-256 $hash | Authenticode $signature"
+          "$hash  $name" | Set-Content -Encoding ascii (Join-Path (Split-Path $env:SETUP_PATH) 'SHA256SUMS.txt')
+      - name: Retain validated Windows setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: azphelumbra-windows-beta
+          compression-level: 0
+          path: |
+            ${{ env.SETUP_PATH }}
+            ${{ runner.temp }}/azphelumbra-build/SHA256SUMS.txt
