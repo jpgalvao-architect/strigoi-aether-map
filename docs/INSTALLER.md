@@ -1,6 +1,6 @@
 # Instalação do Azphelumbra
 
-Execute `StrigoiAetherMap-Setup-0.10.0-beta.16.exe`. Escolha português do
+Execute `StrigoiAetherMap-Setup-0.10.0-beta.20.exe`. Escolha português do
 Brasil, inglês dos EUA ou espanhol. A tela de termos exige marcar o aceite.
 A caixa começa desmarcada. Sem aceite, não é possível avançar para instalar.
 Os termos gerais vêm primeiro, seguidos da descrição técnica e, na seção 5,
@@ -49,14 +49,17 @@ o Sonar exige as APIs de áudio documentadas em `SONAR.md`.
 1. Reconstrua o aplicativo com o ambiente e scripts do README.
 2. Prepare a pasta portátil completa: docs, avisos, LICENSE,
    LICENSE-NOTICE.md e `source/strigoi-aether-map-source.zip`.
-3. Instale NSIS Unicode 3.12 ou compatível. Execute:
+3. Use Windows x64 com .NET Framework 4.8 e NSIS Unicode 3.12 ou compatível. Execute:
 
 ```powershell
 .\scripts\build-installer.ps1 -Payload 'C:\build\StrigoiAetherMap' -Python '.\.venv\Scripts\python.exe'
 ```
 
-`prepare-installer.py` gera os RTFs nos três idiomas, o hash dos termos e
-lista exata de remoção, e compila o script em `installer/StrigoiAetherMap.nsi`.
+`prepare-installer.py` gera os RTFs nos três idiomas, o hash dos termos, a lista
+exata de remoção e o ZIP com SHA-256 por arquivo. O build exige as DLLs do Qt
+do runtime do Windows, incluindo `Qt6OpenGL.dll` e `Qt6WebSockets.dll`, e o
+plugin `qwindows.dll`. O compilador C# do .NET Framework gera
+`InstallPayload.exe`, embutido pelo script do NSIS.
 Os termos originais estão em `app/assets/legal/`. Nenhuma biblioteca ou arquivo
 do jogo participa da montagem.
 
@@ -68,6 +71,68 @@ componente no fluxo integrado, use a instalação interativa. Instalação
 silenciosa de Npcap exige condições OEM próprias e não foi habilitada.
 `--test-build` cria um instalador isolado com chave de registro separada e
 sem atalhos; não deve ser distribuído aos usuários.
+
+## Diagnóstico e recuperação de atualização
+
+O instalador do beta.19 extraía o runtime do PyInstaller diretamente no
+destino. A mensagem **Extrair: erro ao gravar no arquivo Qt6OpenGL.dll**
+identifica a gravação da DLL, após a abertura do arquivo de saída no fluxo do
+NSIS. Falha ao abrir o arquivo e erro de descompressão têm mensagens próprias.
+Uma DLL ocupada ainda é um cenário de atualização possível. Falta de espaço,
+falha de E/S e intervenção de um filtro de armazenamento ou antivírus também
+merecem investigação. A captura não identifica qual deles ocorreu naquele
+computador. [Código de extração do NSIS](https://github.com/NSIS-Dev/nsis/blob/master/Source/exehead/exec.c)
+
+O beta.20 pede o encerramento normal do app e dos overlays quando detecta
+processos ativos. Extrai e verifica os arquivos em uma pasta ao lado do
+destino, no mesmo volume. O instalador guarda os arquivos anteriores durante
+a troca e verifica os hashes no destino antes de confirmar. Uma falha de
+extração acontece antes da troca. Uma falha na troca aciona a restauração.
+Se um bloqueio impedir a restauração ou houver interrupção abrupta, o diário
+e os backups permitem retomá-la ao tentar novamente no mesmo destino.
+Preserve a pasta `.azphelumbra-update` até concluir essa tentativa.
+
+Preferências e dados locais ficam em `%LOCALAPPDATA%\StrigoiAetherMap`,
+incluindo presets do Siege Command, pins, anéis, desenhos e conexão do Live
+Sync. O arquivo `installation.json` é criado somente quando ausente.
+Arquivos desconhecidos na pasta do app também são preservados. O preparo do
+mapa de Lower Reshanta continua separado da troca do runtime.
+
+O log indicado pelo instalador fica normalmente em
+`%LOCALAPPDATA%\Azphelumbra\InstallerLogs` e pode ser gravado em `%TEMP%`
+se o diretório de log estiver indisponível. Ele inclui etapa, arquivo,
+HRESULT e código Win32 quando disponível. O NSIS valida seu próprio
+executável e pode detectar corrupção antes de iniciar a interface.
+Falhas de escrita no ZIP temporário dentro do NSIS podem expor somente a
+etapa do erro. Compare o SHA-256 do Setup com o checksum da entrega e
+consulte o histórico de proteção do computador no horário do erro.
+
+| Saída silenciosa | Motivo |
+| --- | --- |
+| 4 | Falha na camada do NSIS ou ao iniciar o motor de instalação |
+| 10 | App ou processo auxiliar em execução |
+| 11 | Falha de integridade do conteúdo |
+| 12 | Falha de sistema de arquivos ou inicialização |
+| 13 | Restauração pendente, com backup preservado |
+| 14 | Outra atualização no mesmo destino |
+
+O beta pode ser gerado sem assinatura. Para distribuição assinada, use
+Authenticode com certificado de assinatura de código, SHA-256 e carimbo
+RFC 3161. Assine primeiro os binários próprios e o desinstalador, depois o
+Setup. Verifique as assinaturas antes de gerar o checksum externo. Em caso
+de detecção incorreta, encaminhe ao fornecedor do antivírus o arquivo
+exato detectado, seu SHA-256, a identificação da detecção e o horário.
+Produtos de segurança ainda podem bloquear um pacote assinado.
+[Microsoft SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/using-signtool-to-sign-a-file)
+· [Envio de amostras ao Microsoft Defender](https://www.microsoft.com/en-us/wdsi/filesubmission)
+
+O workflow **Validate Windows installer** usa um runner Windows descartável
+para instalar o beta, abrir o aplicativo, reinstalar e desinstalar. Também
+valida a atualização a partir do instalador distribuído do beta.19,
+incluindo a DLL bloqueada, a nova tentativa e a preservação dos dados por
+hash. A suíte `scripts/check-installer-recovery.py` testa corrupção durante
+extração, Win32 5 e 32, processo ativo e recuperação após falha ou
+interrupção na troca.
 
 ## Licença e limites dos termos
 
