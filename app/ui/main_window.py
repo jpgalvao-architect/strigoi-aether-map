@@ -49,6 +49,7 @@ class MainWindow(QMainWindow):
         from app.ui.combat_page import CombatPage
         self.combat = CombatService(context)
         from app.modules.boss_intelligence.service import BossService
+        from app.ui.boss_controls import BossPage
         from app.ui.boss_overlay import BossAudio, BossOverlay
         self.boss_intelligence = BossService(context, self.combat.feed, runtime=runtime)
         self.boss_overlay = BossOverlay(self.boss_intelligence)
@@ -82,11 +83,18 @@ class MainWindow(QMainWindow):
         brand = label(''); brand.setPixmap(emblem_icon().pixmap(38,38)); brand.setToolTip('Azphelumbra')
         side.addWidget(brand,0,Qt.AlignmentFlag.AlignHCenter)
         side.addSpacing(14)
-        entries=[('Início','home'),('Atlas','atlas'),('Coletas','gatherables'),('Cubos ocultos','cube'),('Eventos','events'),('Configurações','settings'),('Overlay','overlay'),('Sonar','sonar'),('Combate','combat'),('Donate','donate'),('Sobre','about'),('Pets','pets'),('Rotina','routine'),('Rotas','routes'),('Siege Command','siege')]
+        entries = [
+            ('Início', 'home'), ('Atlas', 'atlas'), ('Coletas', 'gatherables'),
+            ('Cubos ocultos', 'cube'), ('Eventos', 'events'), ('Configurações', 'settings'),
+            ('Overlay', 'overlay'), ('Sonar', 'sonar'), ('Combate', 'combat'),
+            ('Donate', 'donate'), ('Sobre', 'about'), ('Pets', 'pets'),
+            ('Rotina', 'routine'), ('Rotas', 'routes'), ('Siege Command', 'siege'),
+            ('Chefes', 'boss'),
+        ]
         self.page_indices = {name:index for index, (_, name) in enumerate(entries)}
         self.nav = [None]*len(entries)
         # Stable page identities preserve shortcuts and existing integrations.
-        for index in [0,1,13,14,11,12,7,8,4,5,9,10,2,3,6]:
+        for index in [0,1,13,14,11,12,7,8,self.page_indices['boss'],4,5,9,10,2,3,6]:
             text, name = entries[index]
             entry = QToolButton(); entry.setText(text)
             entry.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
@@ -121,8 +129,8 @@ class MainWindow(QMainWindow):
         self.catalog = CatalogPage(context)
         self.cubes = AtlasPage(context, cubes_only=True)
         self.events = EventsPage(context)
-        self.settings = SettingsPage(context, self.notifications, boss=self.boss_intelligence,
-                                     boss_overlay=self.boss_overlay)
+        self.boss_page = BossPage(self.boss_intelligence, self.boss_overlay)
+        self.settings = SettingsPage(context, self.notifications, open_bosses=lambda: self.navigate('boss'))
         self.overlay_page = LiveOverlayPage(context, self.overlay)
         self.sonar_page = SonarPage(context, self.sonar, self.sonar_alert)
         self.donate = DonatePage()
@@ -142,7 +150,11 @@ class MainWindow(QMainWindow):
         self.cubes.route_requested.connect(self.show_route_target)
         self.catalog.route_requested.connect(self.show_route_target)
         self.pets_page.route_requested.connect(lambda pet_id:self.show_pet_route(pet_id))
-        self.pages = [self.dashboard, self.atlas, self.catalog, self.cubes, self.events, self.settings, self.overlay_page, self.sonar_page, self.combat_page, self.donate, self.about_page(), self.pets_page,self.routine_page,self.routes_page,self.siege_page]
+        self.pages = [
+            self.dashboard, self.atlas, self.catalog, self.cubes, self.events, self.settings,
+            self.overlay_page, self.sonar_page, self.combat_page, self.donate, self.about_page(),
+            self.pets_page, self.routine_page, self.routes_page, self.siege_page, self.boss_page,
+        ]
         for page in self.pages:
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)

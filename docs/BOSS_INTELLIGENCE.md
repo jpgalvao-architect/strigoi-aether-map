@@ -2,7 +2,7 @@
 
 ## Homologação local
 
-1. Abra **Configurações → Inteligência de chefes** e habilite o módulo experimental.
+1. Abra **Chefes** na barra lateral, logo abaixo de **Combate**, e marque **Habilitar inteligência de chefes experimental**. Em **Configurações**, o botão **Abrir Chefes** leva à mesma tela. Na beta.20 publicada, os controles ficam em **Configurações → Inteligência de chefes**.
 2. No **Replay Lab de chefes**, use **Carregar demonstração sintética** e **Reproduzir**. O Golem de treino ilustra uma fase por HP, um aviso temporal, uma previsão estimada, a confirmação por habilidade e a derrota. A linha do tempo é navegável e identifica a origem sintética.
 3. Em combate real, habilite **Captura passiva de chefes**. O helper compartilhado verifica a disponibilidade do Npcap. O overlay funciona por cima do jogo em janela sem bordas.
 4. Um catálogo com vínculo validado seleciona o chefe automaticamente quando o contexto é inequívoco. Para um NPC ainda sem vínculo, escolha a entidade observada em **Alvo monitorado** e clique em **Acompanhar alvo**. Use **Catálogo para o alvo manual** para associar Ludra quando você confirmar o alvo no jogo.

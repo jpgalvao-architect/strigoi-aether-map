@@ -13,7 +13,7 @@ from app.ui.boss_overlay import BossCard, countdown
 from app.ui.localized_widgets import (
     QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox, QLineEdit, QSpinBox, QWidget,
 )
-from app.ui.widgets import button, label
+from app.ui.widgets import button, label, page_header
 
 
 CHECKS = {
@@ -193,6 +193,17 @@ class ReplayLab(QGroupBox):
         self.render()
         if position >= self.replay.duration:
             self.pause()
+
+
+class BossPage(QWidget):
+    def __init__(self, service, overlay):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(26, 20, 26, 20)
+        layout.addWidget(page_header('Chefes', 'Configure o overlay de HP e mecânicas e teste encontros no Replay Lab.'))
+        self.controls = BossControls(service, overlay)
+        layout.addWidget(self.controls)
+        layout.addStretch()
 
 
 class BossControls(QGroupBox):

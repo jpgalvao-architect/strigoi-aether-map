@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 param(
     [Parameter(Mandatory=$true)][string]$Setup,
-    [string]$PreviousSetup
+    [string]$PreviousSetup,
+    [string]$PreviousVersion = '0.10.0-beta.19'
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:RUNNER_TEMP) {
@@ -54,7 +55,7 @@ foreach ($dll in @('Qt6WebSockets.dll', 'Qt6OpenGL.dll')) {
 }
 Invoke-CheckedProcess $exe @('--smoke-test')
 $log = Get-Content -LiteralPath (Join-Path $data 'logs/strigoi.log') -Raw
-if ($log -notmatch 'SMOKE_OK: all 15 pages rendered' -or $log -notmatch 'SMOKE_SIEGE_OK') {
+if ($log -notmatch 'SMOKE_OK: all 16 pages rendered' -or $log -notmatch 'SMOKE_SIEGE_OK') {
     throw 'Application or Siege smoke test did not complete.'
 }
 $check = [regex]::Match($log, 'SMOKE_SIEGE_CATALOGUE (\{[^\r\n]+\})')
@@ -99,18 +100,18 @@ if ($PreviousSetup) {
     finally { $lock.Dispose() }
     if ((Get-FileHash -LiteralPath $exe).Hash -ne $oldLauncher -or
         (Get-FileHash -LiteralPath $dll).Hash -ne $oldDll -or
-        (Get-ItemProperty -LiteralPath $uninstallRegistry).DisplayVersion -ne '0.10.0-beta.19') {
-        throw 'Locked DLL attempt modified the beta.19 installation.'
+        (Get-ItemProperty -LiteralPath $uninstallRegistry).DisplayVersion -ne $PreviousVersion) {
+        throw 'Locked DLL attempt modified the previous installation.'
     }
     Invoke-CheckedProcess $Setup @('/S', '/ACCEPTTERMS', '/LANG=en_US', ("/D=" + $install))
     if ((Get-FileHash -LiteralPath $exe).Hash -eq $oldLauncher -or
-        (Get-ItemProperty -LiteralPath $uninstallRegistry).DisplayVersion -ne '0.10.0-beta.20') {
-        throw 'Retry did not replace beta.19 with beta.20.'
+        (Get-ItemProperty -LiteralPath $uninstallRegistry).DisplayVersion -ne '0.10.0-beta.21') {
+        throw "Retry did not replace $PreviousVersion with 0.10.0-beta.21."
     }
     if (Compare-Object $before (Get-FileHash -LiteralPath $userFiles).Hash) {
         throw 'Upgrade modified files owned by the user.'
     }
-    Write-Output 'Published beta.19 preserved with Qt6OpenGL.dll locked. Retry and byte-for-byte data preservation passed.'
+    Write-Output "Published $PreviousVersion preserved with Qt6OpenGL.dll locked. Retry and byte-for-byte data preservation passed."
     Confirm-Uninstall $install $userFiles $before
 }
 Write-Output 'Clean Windows install, launch, reinstall, uninstall, and user data preservation passed.'

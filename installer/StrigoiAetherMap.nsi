@@ -12,7 +12,7 @@ Unicode true
   !error "Define UPDATE_HELPER as the compiled transaction helper."
 !endif
 !ifndef OUTPUT
-  !define OUTPUT "StrigoiAetherMap-Setup-0.10.0-beta.20.exe"
+  !define OUTPUT "StrigoiAetherMap-Setup-0.10.0-beta.21.exe"
 !endif
 !ifndef UNINSTALL_MANIFEST
   !error "Generate the exact installed-file removal manifest first."
@@ -36,11 +36,11 @@ RequestExecutionLevel user
 ManifestDPIAware true
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
-BrandingText "Azphelumbra · 0.10.0-beta.20"
-VIProductVersion "0.10.0.20"
+BrandingText "Azphelumbra · 0.10.0-beta.21"
+VIProductVersion "0.10.0.21"
 VIAddVersionKey /LANG=1033 "ProductName" "Azphelumbra"
 VIAddVersionKey /LANG=1033 "FileDescription" "Azphelumbra installer"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.10.0-beta.20"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.10.0-beta.21"
 AllowSkipFiles off
 VIAddVersionKey /LANG=1033 "LegalCopyright" "2026 Strigoi Aether Map contributors"
 !define MUI_ICON "..\app\assets\azphelumbra.ico"
@@ -206,7 +206,7 @@ Function InstallRuntime
     ClearErrors
     FileOpen $0 "$InstallLog" a
     ${IfNot} ${Errors}
-      FileWrite $0 "Azphelumbra 0.10.0-beta.20: preparing setup (NSIS)$\r$\n"
+      FileWrite $0 "Azphelumbra 0.10.0-beta.21: preparing setup (NSIS)$\r$\n"
       FileClose $0
     ${EndIf}
     SetOverwrite try
@@ -277,7 +277,7 @@ Section "$(AppSection)" Core
   WriteRegStr HKCU "${REGKEY}" "TermsSHA256" "${TERMS_HASH}"
   WriteRegStr HKCU "${REGKEY}" "InstallerLanguage" "$DefaultLanguage"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayName" "Azphelumbra"
-  WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "0.10.0-beta.20"
+  WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayVersion" "0.10.0-beta.21"
   WriteRegStr HKCU "${UNINSTALLKEY}" "Publisher" "Thoth Worlds"
   WriteRegStr HKCU "${UNINSTALLKEY}" "DisplayIcon" "$INSTDIR\StrigoiAetherMap.exe"
   WriteRegStr HKCU "${UNINSTALLKEY}" "InstallLocation" "$INSTDIR"

@@ -115,7 +115,12 @@ def test_restored_panel_position_stays_on_available_screen(qapp,tmp_path):
 def test_ui_hides_technical_copy_and_uses_navigation_icons(qapp,tmp_path):
     window=MainWindow(AppContext(tmp_path));window.show();qapp.processEvents()
     try:
-        assert [b.text() for b in window.nav]==['Início','Atlas','Coletas','Cubos ocultos','Eventos','Configurações','Overlay','Sonar','Combate','Donate','Sobre','Pets','Rotina','Rotas','Siege Command']
+        assert [b.text() for b in window.nav]==['Início','Atlas','Coletas','Cubos ocultos','Eventos','Configurações','Overlay','Sonar','Combate','Donate','Sobre','Pets','Rotina','Rotas','Siege Command','Chefes']
+        boss_button = window.nav[window.page_indices['boss']]
+        QTest.mouseClick(boss_button, Qt.MouseButton.LeftButton)
+        assert boss_button.isChecked() and window.stack.currentWidget().widget() is window.boss_page
+        assert window.boss_page.controls.service is window.boss_intelligence
+        assert not window.boss_page.controls.master.isChecked()
         window.navigate(8)
         assert window.pages[8] is window.combat_page and window.nav[8].isChecked()
         assert 'cubes' not in window.cubes.resource_checks
