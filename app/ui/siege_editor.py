@@ -43,7 +43,7 @@ TACTICAL_TOOLS = {
 class TacticalToolbar(QWidget):
     requested = Signal(str)
 
-    def __init__(self, *, quick=False):
+    def __init__(self):
         super().__init__()
         self.setStyleSheet("""
             QToolButton {background:#22222e;border:1px solid #393545;border-radius:6px;}
@@ -57,8 +57,6 @@ class TacticalToolbar(QWidget):
         layout.setSpacing(5)
         self.buttons = {}
         for key, (image, caption) in TACTICAL_TOOLS.items():
-            if quick and key == 'delete':
-                continue
             control = QToolButton()
             control.setIcon(navigation_icon(image))
             control.setIconSize(QSize(17, 17))
@@ -117,6 +115,19 @@ class TacticalEditor(QWidget):
         self.tool_hint = label('', 'subtitle', True)
         box.addWidget(self.toolbar)
         box.addWidget(self.tool_hint)
+
+        self.marker_icon_scale = QDoubleSpinBox()
+        self.marker_icon_scale.setRange(.65, 1.8)
+        self.marker_icon_scale.setSingleStep(.1)
+        self.marker_icon_scale.setSuffix('×')
+        self.marker_icon_scale.setKeyboardTracking(False)
+        self.marker_icon_scale.setAccessibleName('Tamanho de anéis e pins')
+        self.marker_icon_scale.setToolTip('Ajuste local para anéis e pins, inclusive os recebidos pelo Live Sync.')
+        self.marker_icon_scale.valueChanged.connect(self.change_marker_icon_scale)
+        scale_form = QFormLayout()
+        scale_form.setContentsMargins(0, 0, 0, 0)
+        scale_form.addRow('Tamanho de anéis e pins', self.marker_icon_scale)
+        box.addLayout(scale_form)
 
         self.items = QComboBox()
         self.items.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -216,7 +227,7 @@ class TacticalEditor(QWidget):
         quick.setContentsMargins(0, 0, 0, 0)
         quick.setSpacing(5)
         quick.addWidget(label('Ferramentas rápidas', 'sectionTitle'))
-        self.quick_toolbar = TacticalToolbar(quick=True)
+        self.quick_toolbar = TacticalToolbar()
         self.quick_toolbar.requested.connect(self.use_tool)
         quick.addWidget(self.quick_toolbar)
         self.quick_hint = label('', 'subtitle', True)
@@ -248,6 +259,10 @@ class TacticalEditor(QWidget):
     def show_properties(self):
         self.cancel()
         self.page.show_editor()
+
+    def change_marker_icon_scale(self, scale):
+        self.page.guard(self.service.set_marker_icon_scale, scale)
+        update(self.marker_icon_scale, 'setValue', self.service.marker_display.scale)
 
     def use_tool(self, tool):
         if tool == 'delete':
@@ -367,7 +382,7 @@ class TacticalEditor(QWidget):
         if marker is None:
             return
         reply = QMessageBox.question(
-            self, tr('Excluir pin'),
+            self.page, tr('Excluir pin'),
             tr('Excluir este pin do preset atual?'),
             QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel,
         )
@@ -398,7 +413,7 @@ class TacticalEditor(QWidget):
     def delete_drawing(self):
         drawing = self.selected_drawing()
         if drawing is not None and QMessageBox.question(
-                self, tr('Excluir forma'), tr('Excluir esta forma do preset atual?'),
+                self.page, tr('Excluir forma'), tr('Excluir esta forma do preset atual?'),
                 QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) == QMessageBox.Yes:
             self.page.guard(self.service.delete_drawing, drawing.id)
 
@@ -421,6 +436,7 @@ class TacticalEditor(QWidget):
             self.selection = None
         self.view.select_element(pin.id if pin else None, shape.id if shape else None, ring.ring_id if ring else None)
         choice(self.presets, preset.name, [(Verbatim(p.name), p.name) for p in self.service.state.presets])
+        update(self.marker_icon_scale, 'setValue', self.service.marker_display.scale)
         with QSignalBlocker(self.items):
             self.items.clear()
             self.items.addItem('Selecionar marcação', None)

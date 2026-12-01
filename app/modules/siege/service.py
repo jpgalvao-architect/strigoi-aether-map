@@ -15,7 +15,7 @@ from app.infrastructure.storage import PACKAGE, atomic_json, load_model, recover
 from app.modules.siege.map_setup import LOCAL_MAP, MAP_SIZE, MAP_SOURCE, PREPARED_MAP, validate_map, write_map
 from app.modules.siege.models import (
     COLORS, LEGACY_OFFICIAL, MAP_ID, OBJECTIVE_CATEGORY, OFFICIAL, PREFIX, SECTORS,
-    CalibratedRing, Cartography, Coordinate, CustomMarker,
+    CalibratedRing, Cartography, Coordinate, CustomMarker, MarkerDisplaySettings,
     Preset, PublishedRing, PublishedRingCatalogue, RingCatalogue, RingPosition, SiegeState, TacticalCall,
     TacticalDrawing, ring_catalogue_hash,
 )
@@ -58,7 +58,11 @@ class SiegeService(QObject):
         self.session_preset = None
         self.objectives = {objective.number: objective for objective in self.data.objectives}
         self.state, self.warning = recover_model(self.path, SiegeState, SiegeState())
-        self.warning = self.warning or self.catalogue_warning
+        self.marker_display_path = directory / 'siege-command.marker-display.json'
+        self.marker_display, display_warning = recover_model(
+            self.marker_display_path, MarkerDisplaySettings, MarkerDisplaySettings(),
+        )
+        self.warning = self.warning or self.catalogue_warning or display_warning
         self._migrate_state()
         self._clear_unusable_call(self.state)
         self.definition = None
@@ -272,6 +276,13 @@ class SiegeService(QObject):
     def update_overlay(self, **changes):
         if any(getattr(self.state.overlay, key) != value for key, value in changes.items()):
             self._commit(overlay={**self.state.overlay.model_dump(), **changes})
+
+    def set_marker_icon_scale(self, scale):
+        if scale != self.marker_display.scale:
+            settings = MarkerDisplaySettings(scale=scale)
+            atomic_json(self.marker_display_path, settings)
+            self.marker_display = settings
+            self.changed.emit()
 
     def select_preset(self, name):
         if name != self.state.selected_preset:

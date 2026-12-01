@@ -24,18 +24,18 @@ def pin_visible(marker, preset):
     return marker.visible and pin_layer(marker) in preset.layers
 
 
-def pin_badge(marker, preset, *, selected=False):
+def pin_badge(marker, preset, *, selected=False, icon_scale=1.0):
     caption = marker.name if len(marker.name) <= 12 else marker.name[:11] + '…'
-    return badge_for(pin_layer(marker), caption, preset.marker_scale * marker.scale, selected=selected)
+    return badge_for(pin_layer(marker), caption, preset.marker_scale * marker.scale * icon_scale, selected=selected)
 
 
 def ring_layer(ring):
     return 'SiegeRings' if ring.category == 'siege' else 'TransitRings'
 
 
-def ring_badge(ring, position, code, preset, *, selected=False):
+def ring_badge(ring, position, code, preset, *, selected=False, icon_scale=1.0):
     caption = preset.aliases.get(ring.ring_id) or code or '?'
-    return badge_for(ring_layer(ring), caption, preset.marker_scale, selected=selected,
+    return badge_for(ring_layer(ring), caption, preset.marker_scale * icon_scale, selected=selected,
                      provisional=position.status == 'provisional')
 
 
@@ -55,12 +55,15 @@ def markers_for(siege, dataset, *, tactical=True, exploration=True, shared=None)
                     markers.append((point.x, point.y, local_colors[layer], badge_for(layer, '', local.marker_scale)))
     if not tactical:
         return markers
-    markers.extend((marker.position.x, marker.position.y, pin_color(marker, preset), pin_badge(marker, preset))
-                   for marker in preset.markers if pin_visible(marker, preset))
+    icon_scale = siege.marker_display.scale
+    markers.extend(
+        (marker.position.x, marker.position.y, pin_color(marker, preset), pin_badge(marker, preset, icon_scale=icon_scale))
+        for marker in preset.markers if pin_visible(marker, preset)
+    )
     for ring, position, code in siege.display_rings(preset, shared=shared is not None):
         layer = ring_layer(ring)
         if position is not None and layer in preset.layers:
             markers.append((position.map_position.x, position.map_position.y, colors[layer],
-                            ring_badge(ring, position, code, preset)))
+                            ring_badge(ring, position, code, preset, icon_scale=icon_scale)))
     markers.sort(key=lambda marker: marker[3].priority)
     return markers

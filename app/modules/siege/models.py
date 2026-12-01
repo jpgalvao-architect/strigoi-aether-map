@@ -274,6 +274,10 @@ class Preset(Model):
         return self
 
 
+class MarkerDisplaySettings(Model):
+    scale: float = Field(default=1.0, ge=.65, le=1.8)
+
+
 class TacticalCall(Model):
     model_config = Model.model_config | {'frozen': True}
 

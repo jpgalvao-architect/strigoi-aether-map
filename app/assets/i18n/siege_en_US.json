@@ -76,6 +76,8 @@
   "Mostrar exploração nesta tela": "Show exploration on this map",
   "Aplicar calibrações locais": "Apply local calibrations",
   "Tamanho dos marcadores": "Marker size",
+  "Tamanho de anéis e pins": "Ring and pin size",
+  "Ajuste local para anéis e pins, inclusive os recebidos pelo Live Sync.": "Personal size for rings and pins, including those received through Live Sync.",
   "Cor da camada": "Layer color",
   "Editar apelido do anel": "Edit ring alias",
   "Marcador local": "Local marker",

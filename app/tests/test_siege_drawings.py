@@ -14,10 +14,102 @@ from app.modules.overlay.service import OverlayService
 from app.modules.overlay.stencil import apply_drawing_stencil
 from app.modules.overlay.tracking import Registration
 from app.modules.siege.drawing import project_drawing, visible_drawings
+from app.modules.siege.live_sync_protocol import snapshot_bytes
+from app.modules.siege.markers import markers_for
 from app.modules.siege.models import Coordinate, MAP_ID, OFFICIAL
 from app.modules.siege.service import SiegeService
 from app.services.context import AppContext
 from app.ui.main_window import MainWindow
+from app.ui.siege_page import SiegePage
+
+
+@pytest.fixture
+def siege_workspace(qapp, tmp_path):
+    context = AppContext(tmp_path)
+    assert cv2.imwrite(str(context.siege.map_path), np.full((320, 320, 3), 40, np.uint8))
+    context.siege._set_map()
+    page = SiegePage(context, lambda _: None, lambda: None, lambda: True)
+    page.resize(1250, 760)
+    page.show()
+    qapp.processEvents()
+    page.board.view.fit_full()
+    try:
+        yield page
+    finally:
+        page.shutdown()
+        page.close()
+
+
+def test_caller_deletes_pins_and_drawings_from_live_sync(siege_workspace, monkeypatch):
+    page = siege_workspace
+    siege = page.service
+    page.section.setCurrentIndex(page.section.findData('live'))
+    page.live_panel.mode.setCurrentIndex(page.live_panel.mode.findData('host'))
+    buttons = page.editor.quick_toolbar.buttons
+    trash = buttons['delete']
+    assert trash.isVisible() and not trash.isEnabled()
+    view = page.board.view
+
+    def point(x, y):
+        return view.mapFromScene(QPointF(x * view.map.width, y * view.map.height))
+
+    buttons['pin'].click()
+    QTest.mouseClick(view.viewport(), Qt.LeftButton, pos=point(.24, .25))
+    pin = page.editor.selected_marker()
+    assert pin is not None and trash.isEnabled()
+    monkeypatch.setattr(QMessageBox, 'question', lambda *_: QMessageBox.Cancel)
+    trash.click()
+    assert pin in siege.preset.markers
+    monkeypatch.setattr(QMessageBox, 'question', lambda *_: QMessageBox.Yes)
+    trash.click()
+    assert pin not in siege.preset.markers and not trash.isEnabled()
+
+    page.editor.select(f'ring:{next(iter(siege.rings))}')
+    assert not trash.isEnabled()
+    buttons['arrow'].click()
+    start, end = point(.25, .28), point(.39, .43)
+    QTest.mousePress(view.viewport(), Qt.LeftButton, pos=start)
+    QTest.mouseMove(view.viewport(), end)
+    QTest.mouseRelease(view.viewport(), Qt.LeftButton, pos=end)
+    assert page.editor.selected_drawing() is not None and trash.isEnabled()
+    trash.click()
+    assert not siege.preset.drawings
+    assert page.section.currentData() == 'live' and page.live_sync.mode == 'host'
+
+    page.live_panel.mode.setCurrentIndex(page.live_panel.mode.findData('player'))
+    assert not trash.isVisible()
+
+
+def test_tactical_marker_size_applies_locally_to_own_and_shared_markings(siege_workspace, tmp_path):
+    page = siege_workspace
+    siege = page.service
+    view = page.board.view
+    original_snapshot = snapshot_bytes(siege.exportable_preset())
+    original_sizes = [item.badge.layout(1.0)[0].width() for item in view.badges]
+    assert any(item.badge.ring for item in view.badges)
+    assert any(not item.badge.ring for item in view.badges)
+
+    scale = page.editor.marker_icon_scale
+    assert scale.isVisible() and scale.value() == 1.0
+    scale.setValue(1.35)
+    assert view.badges
+    assert [item.badge.layout(1.0)[0].width() for item in view.badges] == pytest.approx(
+        [width * 1.35 for width in original_sizes],
+    )
+    assert snapshot_bytes(siege.exportable_preset()) == original_snapshot
+    assert SiegeService(tmp_path).marker_display.scale == 1.35
+
+    caller = SiegeService(tmp_path / 'caller')
+    caller.add_marker('Call', Coordinate(x=.25, y=.25))
+    shared = caller.exportable_preset()
+    page.section.setCurrentIndex(page.section.findData('live'))
+    page.live_panel.mode.setCurrentIndex(page.live_panel.mode.findData('player'))
+    siege.set_session_preset(shared)
+    assert any(item.badge.text == 'Call' for item in view.badges)
+    assert {item.badge.scale for item in view.badges} == {1.35}
+    overlay_markers = markers_for(siege, page.context.atlas_dataset, exploration=False, shared=shared)
+    assert {badge.scale for _, _, _, badge in overlay_markers} == {1.35}
+    assert shared.marker_scale == 1.0
 
 
 def test_editor_draw_move_resize_style_duplicate_and_delete(qapp, tmp_path, monkeypatch):

@@ -161,6 +161,7 @@ class SiegeMapView(AtlasView):
         self.tactical_items.clear()
         shared = self.shared_preset is not None
         preset = self.preset
+        icon_scale = self.service.marker_display.scale
         colors = COLORS | preset.colors
         for ring, position, code in self.service.display_rings(preset, shared=shared):
             layer = ring_layer(ring)
@@ -176,7 +177,7 @@ class SiegeMapView(AtlasView):
                 coordinates = position.world_coordinates
                 if coordinates:
                     note += f'\nX {coordinates[0]:.2f} · Y {coordinates[1]:.2f}'
-                badge = ring_badge(ring, position, code, preset, selected=selected)
+                badge = ring_badge(ring, position, code, preset, selected=selected, icon_scale=icon_scale)
                 select = None if self.session_preview else lambda key=ring.ring_id: self.ring_selected.emit(key)
                 item = TacticalMarker(badge, colors[layer], note, select)
                 if layer not in preset.layers:
@@ -187,7 +188,7 @@ class SiegeMapView(AtlasView):
             selected = self.editing_pins and marker.id == self.selected_pin
             visible = pin_visible(marker, preset)
             if visible or selected:
-                badge = pin_badge(marker, preset, selected=selected)
+                badge = pin_badge(marker, preset, selected=selected, icon_scale=icon_scale)
                 category = 'Objetivo de siege' if marker.category == OBJECTIVE_CATEGORY else marker.category
                 if marker.category in (OBJECTIVE_CATEGORY, 'Tático'):
                     category = tr(category)
