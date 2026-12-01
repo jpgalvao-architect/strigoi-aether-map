@@ -11,7 +11,7 @@ using AionMeter.Core.Protocol;
 
 if (args.Contains("--version")) { Console.WriteLine("Strigoi Combat Capture 1 / global-experimental / 0.10.0-beta.2"); return; }
 if (args.Contains("--probe")) {
-    Console.WriteLine(JsonSerializer.Serialize(new { protocol=1, npcap=OperatingSystem.IsWindows() && LiveCapture.IsNpcapInstalled(), saValidated=false }));
+    Console.WriteLine(JsonSerializer.Serialize(new { protocol=1, bossTelemetry=1, npcap=OperatingSystem.IsWindows() && LiveCapture.IsNpcapInstalled(), saValidated=false }));
     return;
 }
 if (args.Contains("--self-test")) {
@@ -107,6 +107,13 @@ if (args.Contains("--self-test")) {
     cast.AddRange(new byte[]{0,0,50});parser.Handle(Opcodes.Cast,cast.ToArray());
     if(!events.OfType<CastEvent>().Any(e=>e.ActorId==2 && e.SkillCode==16280140 && e.TargetId==50))
         throw new Exception("Raw cast variant was lost");
+    var npcHp = new List<byte>{50,2,0,0};
+    npcHp.AddRange(BitConverter.GetBytes(375_000_000L));
+    parser.Handle(Opcodes.RemainHp, npcHp.ToArray());
+    parser.Handle(Opcodes.RemainHp, npcHp.Take(npcHp.Count - 1).ToArray());
+    var hp = events.OfType<NpcHpEvent>().Single();
+    if (hp is not {ActorId:50, CurrentHp:375_000_000, MaxHp:0, IsNpc:true} || !Forwarded(hp))
+        throw new Exception("Synthetic NPC HP forward/reject contract failed");
     if(!events.OfType<DamageEvent>().Any(e=>e.PowerScalar==16000))throw new Exception("Damage scalar was lost");
     var pets = new List<byte>(new byte[4]); pets.Add(1);
     pets.AddRange(BitConverter.GetBytes((uint)1127)); pets.AddRange(new byte[4]);
@@ -133,7 +140,7 @@ if (args.Contains("--self-test")) {
     parser.Handle(Opcodes.PetCollection,new byte[]{0,0,0,0,0,0});
     if(!events.OfType<PetCollectionEvent>().Any(e=>e.Levels.Count==0 && e.Souls.Count==0))
         throw new Exception("Empty pet collection failed");
-    Console.WriteLine("SELF_TEST_OK: Odyle masked snapshot/updates, malformed/overflowing entries, connected clients, TCP, damage, malformed record, serverless identity, partial/full roster, optional stats, vacant/unread slots, spirit owner, raw cast, scalar, pet snapshot/deltas, empty/truncated/invalid/duplicate pet records; no capture"); return;
+    Console.WriteLine("SELF_TEST_OK: Odyle, connected clients, TCP, damage, identity, roster, summons, cast, NPC HP and truncation, pets; synthetic data only"); return;
 }
 var diagnostic=args.Contains("--diagnose");
 var diagnosticSeconds=10;
@@ -152,7 +159,7 @@ long lost=0, sequence=0; var session=Guid.NewGuid().ToString("N"); var clock=Sto
 var diagnosticCounts=new ConcurrentDictionary<string,long>();
 void Send(object message) { if (!queue.Writer.TryWrite(message)) Interlocked.Increment(ref lost); }
 using var capture=new LiveCapture(GameData.Empty, new LiveCaptureOptions());
-Send(new {type="hello", protocol=1, parser="global-414de5c-experimental", saValidated=false});
+Send(new {type="hello", protocol=1, bossTelemetry=1, parser="global-414de5c-experimental", saValidated=false});
 capture.StatusChanged += status=>Send(new {type="status", code=status.State.ToString(),
     reason=status.State==CaptureState.Error ? ErrorReason(status.Message) : null,
     reset_zone=status.State is CaptureState.Starting or CaptureState.Stopped or CaptureState.Error ||
@@ -169,9 +176,7 @@ capture.EventDecoded += ev=> {
             Send(new {type="diagnostic_timer", map_id=timer.MapId, kind=timer.Kind});
         return; // Diagnostics expose counters only: no player names, events or packet bytes.
     }
-    if (ev is not (DamageEvent or SelfIdentifiedEvent or PlayerSeenEvent or PartyRosterEvent or NpcSeenEvent or
-        SummonSeenEvent or CastEvent or DeathEvent or ZoneChangedEvent or HitNoticeEvent or InstanceTimerEvent or
-        PetCollectionEvent or PetSoulAcquiredEvent or PetLevelReachedEvent or OdyleListStartedEvent or OdyleEnergyEvent)) return;
+    if (!Forwarded(ev)) return;
     // FieldBossListEvent.Raw and all uninterpreted bytes are deliberately excluded.
     Send(new {type="event", session, sequence=Interlocked.Increment(ref sequence), time_ms=(long)clock.Elapsed.TotalMilliseconds,
         kind=ev.GetType().Name, payload=JsonSerializer.SerializeToElement(ev,ev.GetType())});
@@ -201,3 +206,9 @@ finally {
 static string ErrorReason(string message) => message.StartsWith("More than one connected") ? "multiple_clients" :
     message.StartsWith("No Npcap adapter") ? "adapter_not_found" :
     message.StartsWith("Npcap is not installed") ? "npcap_load_failed" : "capture_failed";
+
+static bool Forwarded(GameEvent ev) =>
+    ev is DamageEvent or SelfIdentifiedEvent or PlayerSeenEvent or PartyRosterEvent or NpcSeenEvent or
+        SummonSeenEvent or CastEvent or DeathEvent or ZoneChangedEvent or HitNoticeEvent or InstanceTimerEvent or
+        PetCollectionEvent or PetSoulAcquiredEvent or PetLevelReachedEvent or OdyleListStartedEvent or OdyleEnergyEvent or
+        NpcHpEvent or BattleStateEvent or BossTimeLimitEvent;

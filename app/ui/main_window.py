@@ -48,6 +48,11 @@ class MainWindow(QMainWindow):
         from app.modules.combat.service import CombatService
         from app.ui.combat_page import CombatPage
         self.combat = CombatService(context)
+        from app.modules.boss_intelligence.service import BossService
+        from app.ui.boss_overlay import BossAudio, BossOverlay
+        self.boss_intelligence = BossService(context, self.combat.feed, runtime=runtime)
+        self.boss_overlay = BossOverlay(self.boss_intelligence)
+        self.boss_audio = BossAudio(self.boss_intelligence, self)
         from app.modules.routes.service import RouteService
         self.routes=RouteService(context,self.combat.feed)
         context.routes=self.routes
@@ -116,7 +121,8 @@ class MainWindow(QMainWindow):
         self.catalog = CatalogPage(context)
         self.cubes = AtlasPage(context, cubes_only=True)
         self.events = EventsPage(context)
-        self.settings = SettingsPage(context, self.notifications)
+        self.settings = SettingsPage(context, self.notifications, boss=self.boss_intelligence,
+                                     boss_overlay=self.boss_overlay)
         self.overlay_page = LiveOverlayPage(context, self.overlay)
         self.sonar_page = SonarPage(context, self.sonar, self.sonar_alert)
         self.donate = DonatePage()
@@ -130,6 +136,8 @@ class MainWindow(QMainWindow):
             context, self.toggle_reshanta, self.setup_reshanta_minimap,
             lambda: self.overlay.selected_minimap(context.siege.definition.id) is not None,
         )
+        from app.modules.boss_intelligence.sync import BossRoomLink
+        self.boss_link = BossRoomLink(self.boss_intelligence, self.siege_page.live_sync, self)
         self.atlas.route_requested.connect(self.show_route_target)
         self.cubes.route_requested.connect(self.show_route_target)
         self.catalog.route_requested.connect(self.show_route_target)
@@ -182,7 +190,7 @@ class MainWindow(QMainWindow):
             from app.ui.overlay_visibility import OverlayVisibility
             self.overlay_visibility = OverlayVisibility(self)
             for window, role in [(self.overlay.window, 'map'), (self.event_panel, 'hud'),
-                                 (self.combat_page.panel, 'hud'), (self.sonar_alert, 'alert'),
+                                 (self.combat_page.panel, 'hud'), (self.boss_overlay, 'hud'), (self.sonar_alert, 'alert'),
                                  (self.pet_panel, 'hud'),
                                  (self.routine_panel, 'hud'),
                                  (self.route_panel, 'hud'),
@@ -191,12 +199,14 @@ class MainWindow(QMainWindow):
                 self.overlay_visibility.register(window, role)
             self.overlay.set_capture_context(False, 'play')
             self.overlay_visibility.context_changed.connect(self.overlay.set_capture_context)
+            self.overlay_visibility.context_changed.connect(self.boss_intelligence.set_foreground)
             self.overlay_visibility.start()
             QTimer.singleShot(0, self.combat.enable_automatic)
             QTimer.singleShot(0, self.pets.enable_automatic)
             QTimer.singleShot(0, self.routine.enable_automatic)
             from app.ui.module_resume import ModuleResume
             self.module_resume=ModuleResume(self)
+        self.boss_intelligence.configure()
 
     def refresh_banner(self):
         self.banner.setVisible(self.context.dataset.demo or self.context.feed.demo)
@@ -342,6 +352,11 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         if self.module_resume:self.module_resume.shutdown()
         if self.overlay_visibility: self.overlay_visibility.shutdown()
+        self.boss_intelligence.shutdown()
+        self.boss_link.reset()
+        self.boss_audio.stop()
+        self.boss_overlay.editing = False
+        self.boss_overlay.close()
         self.siege_page.shutdown()
         self.quick_menu.shutdown()
         self.pet_panel.shutdown()

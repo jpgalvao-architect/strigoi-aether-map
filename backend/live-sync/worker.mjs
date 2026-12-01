@@ -2,6 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import Ajv from 'ajv';
 import schema from './preset.schema.json';
+import { bossNotice, MAX_BOSS_BYTES, BOSS_PUBLISH_MS, validBoss } from './boss-state.mjs';
 
 const validate = new Ajv({ strict: false }).compile(schema);
 const SESSION_MS = 12 * 3600_000;
@@ -111,7 +112,7 @@ export default {
         if (!(await env.OWNER_LIMIT.limit({ key: 'verify:' + ip })).success) return fail(429, 'rate');
         return await env.SESSIONS.getByName('setup-v1').fetch(request);
       }
-      const route = /^\/v1\/sessions\/([a-f0-9]{32})(?:\/(snapshot|watch|invite))?$/.exec(pathname);
+      const route = /^\/v1\/sessions\/([a-f0-9]{32})(?:\/(snapshot|watch|invite|boss|boss-watch))?$/.exec(pathname);
       if (!route) return fail(404, 'unknown');
       if (!owner) return fail(503, 'unconfigured');
       const [, id, action] = route;
@@ -214,10 +215,12 @@ export class SiegeSession extends DurableObject {
     if (method === 'GET') {
       if (!action && publisher) return json(this.status(current));
       if (action === 'watch') return this.watch(request, current, publisher);
+      if (action === 'boss-watch') return this.watchBoss(request);
       if (action === 'snapshot') return this.snapshot(request, current);
     }
     if (!publisher) return fail(403, 'role');
     if (method === 'PUT' && action === 'snapshot') return this.publish(request);
+    if (method === 'PUT' && action === 'boss') return this.publishBoss(request);
     if (method === 'PUT' && action === 'invite') {
       const bytes = await readBytes(request, 64);
       const key = bytes && new TextDecoder().decode(bytes);
@@ -227,7 +230,7 @@ export class SiegeSession extends DurableObject {
       if (!latest || latest.expires <= Date.now()) return fail(410, 'closed');
       if (!equal(latest.reader, nextReader)) {
         this.sql.exec('UPDATE room SET reader=? WHERE id=1', nextReader);
-        this.closeSockets('revoked', ['player']);
+        this.closeSockets('revoked', ['player', 'boss-player']);
       }
       return json(this.status(latest));
     }
@@ -250,6 +253,51 @@ export class SiegeSession extends DurableObject {
     connections.add(id);
     socket.send(JSON.stringify(publisher ? this.status(room) : this.version(room)));
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  bossTable() {
+    this.sql.exec('CREATE TABLE IF NOT EXISTS boss_state (id INTEGER PRIMARY KEY, published INTEGER, payload TEXT)');
+  }
+
+  watchBoss(request) {
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return fail(426, 'upgrade');
+    const role = 'boss-player';
+    const connections = this.connections(role);
+    if (connections.size >= 64) return fail(429, 'capacity');
+    this.bossTable();
+    const previous = this.sql.exec('SELECT published, payload FROM boss_state WHERE id=1').toArray()[0];
+    const [client, socket] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(socket, [role]);
+    const id = crypto.randomUUID();
+    socket.serializeAttachment({ id, role });
+    connections.add(id);
+    const message = previous ? bossNotice(JSON.parse(previous.payload), previous.published) : bossNotice(null, 0);
+    socket.send(JSON.stringify(message));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async publishBoss(request) {
+    const bytes = await readBytes(request, MAX_BOSS_BYTES);
+    if (!bytes) return fail(413, 'size');
+    const message = parse(bytes);
+    if (!validBoss(message)) return fail(422, 'boss_state');
+    const now = Date.now();
+    const room = this.room();
+    if (!room || room.expires <= now) return fail(410, 'closed');
+    this.bossTable();
+    const previous = this.sql.exec('SELECT published FROM boss_state WHERE id=1').toArray()[0];
+    if (previous && now - previous.published < BOSS_PUBLISH_MS) return fail(429, 'boss_rate');
+    this.sql.exec('INSERT OR REPLACE INTO boss_state (id, published, payload) VALUES (1, ?, ?)',
+      now, JSON.stringify(message.state));
+    const notice = JSON.stringify(bossNotice(message.state, now, now));
+    for (const socket of this.ctx.getWebSockets('boss-player')) {
+      try {
+        socket.send(notice);
+      } catch {
+        // A reconnect can recover the current, time-bounded state.
+      }
+    }
+    return json({ schema: 1, version: now });
   }
 
   snapshot(request, room) {
@@ -281,7 +329,7 @@ export class SiegeSession extends DurableObject {
     // Larger rooms spread HTTP snapshot requests over a wider window.
     const spread = status.participants >= 1500 ? 10000 : status.participants >= 750 ? 6500 : 3500;
     const notice = JSON.stringify({ ...this.version(next), spread });
-    for (const socket of this.ctx.getWebSockets()) {
+    for (const socket of [...this.ctx.getWebSockets('host'), ...this.ctx.getWebSockets('player')]) {
       try {
         socket.send(notice);
       } catch {
@@ -307,8 +355,9 @@ export class SiegeSession extends DurableObject {
   async remove() {
     // Make the room inaccessible before any await, including in-flight publications.
     this.sql.exec('DROP TABLE IF EXISTS room');
+    this.sql.exec('DROP TABLE IF EXISTS boss_state');
     this.hasRoom = false;
-    this.closeSockets('closed', ['player', 'host']);
+    this.closeSockets('closed', ['player', 'host', 'boss-player']);
     await this.ctx.storage.deleteAlarm();
   }
 

@@ -11,7 +11,7 @@ from app.core.i18n import LANGUAGES, Verbatim, set_language, tr, validation_text
 
 
 class SettingsPage(QWidget):
-    def __init__(self, context, tray):
+    def __init__(self, context, tray, *, boss=None, boss_overlay=None):
         super().__init__()
         self.context = context
         self.tray = tray
@@ -40,6 +40,11 @@ class SettingsPage(QWidget):
         self.combat_automatic.toggled.connect(self.change_combat_automatic)
         quick_form.addRow(self.combat_automatic)
         layout.addWidget(quick_group)
+        self.boss_controls = None
+        if boss is not None:
+            from app.ui.boss_controls import BossControls
+            self.boss_controls = BossControls(boss, boss_overlay)
+            layout.addWidget(self.boss_controls)
         general = QGroupBox("Horário e dados")
         form = QFormLayout(general)
         self.timezone = QComboBox()

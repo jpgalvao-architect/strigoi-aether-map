@@ -19,6 +19,7 @@ data += collect_data_files('app', includes=['assets/combat/*.json', 'assets/comb
 data += collect_data_files('app', includes=['assets/overlay/*.ps1'])
 data += collect_data_files('app', includes=['assets/icons/classes/*.png'])
 data += collect_data_files('app', includes=['assets/pets/*.png'])
+data += collect_data_files('app', includes=['assets/boss-alert.wav'])
 data += [('data-sources/siege-reshanta.json', 'data-sources')]
 a = Analysis(['launcher.py'], pathex=['.'], binaries=[('app/assets/sonar/sonar-capture.exe', 'app/assets/sonar'), ('app/assets/combat/strigoi-combat.exe', 'app/assets/combat')], datas=data,
              hiddenimports=['cv2', 'mss', 'numpy', 'PySide6.QtSvg', 'PySide6.QtSvgWidgets', 'PySide6.QtWebSockets'],

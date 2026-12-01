@@ -5,7 +5,7 @@ from datetime import datetime, time
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 
 class Model(BaseModel):
@@ -316,6 +316,34 @@ class RouteSettings(Model):
         return value
 
 
+class BossIntelligenceSettings(Model):
+    enabled: bool = False
+    capture: bool = False
+    overlay: bool = True
+    prediction: bool = True
+    sound: bool = False
+    tts: bool = False
+    sync: bool = False
+    record: bool = False
+    diagnostics: bool = False
+    compact: bool = True
+    hide_after_combat: bool = True
+    show_instructions: bool = True
+    suppress_estimates: bool = True
+    opacity: float = Field(default=.92, ge=.3, le=1)
+    scale: float = Field(default=1, ge=.75, le=2)
+    volume: float = Field(default=.5, ge=0, le=1)
+    voice: str = Field(default='', max_length=100)
+    role: Literal['all', 'tank', 'healer', 'damage'] = 'all'
+    lead_seconds: int = Field(default=5, ge=0, le=60)
+    severities: set[Literal['info', 'warning', 'critical']] = Field(
+        default_factory=lambda: {'info', 'warning', 'critical'})
+    muted_bosses: list[str] = Field(default_factory=list, max_length=128)
+    muted_mechanics: list[str] = Field(default_factory=list, max_length=128)
+    position: tuple[int, int] | None = None
+    width: int = Field(default=320, ge=250, le=800)
+
+
 class Preferences(Model):
     schema_version: Literal[1] = 1
     boss_timers_enabled: bool = True
@@ -334,6 +362,7 @@ class Preferences(Model):
     notifications: NotificationSettings = Field(default_factory=NotificationSettings)
     overlay: OverlaySettings = Field(default_factory=OverlaySettings)
     combat: CombatSettings = Field(default_factory=CombatSettings)
+    boss_intelligence: BossIntelligenceSettings = Field(default_factory=BossIntelligenceSettings)
     quick_menu: QuickMenuSettings = Field(default_factory=QuickMenuSettings)
     pets: PetSettings = Field(default_factory=PetSettings)
     routine: RoutineSettings = Field(default_factory=RoutineSettings)
@@ -347,6 +376,14 @@ class Preferences(Model):
     sonar_sensitivity: Literal["balanced", "sensitive"] = "balanced"
     sonar_alert_position: tuple[int, int] | None = None
     overlay_layers_release: str = ""
+
+    @field_validator("boss_intelligence", mode="before")
+    @classmethod
+    def recover_boss_settings(cls, value):
+        try:
+            return BossIntelligenceSettings.model_validate(value)
+        except ValidationError:
+            return BossIntelligenceSettings()
 
     @field_validator("timezone")
     @classmethod

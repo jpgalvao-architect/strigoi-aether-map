@@ -22,6 +22,7 @@ class GameFeedService(QObject):
         self.process = None
         self.buffer = bytearray()
         self.protocol_ready = False
+        self.boss_telemetry = False
         self.session = None
         self.sequence = 0
         self.health = (0, 0, 0)
@@ -34,7 +35,7 @@ class GameFeedService(QObject):
         self.retry.timeout.connect(self.ensure_running)
 
     def acquire(self, consumer):
-        if self.closed or consumer not in ('combat','pets','routine'):
+        if self.closed or consumer not in ('combat','pets','routine','boss_intelligence'):
             return False
         self.consumers.add(consumer)
         self.retry.start()
@@ -58,6 +59,7 @@ class GameFeedService(QObject):
             return
         self.buffer.clear()
         self.protocol_ready = False
+        self.boss_telemetry = False
         self.session, self.sequence = None, 0
         self.health = (0, 0, 0)
         self.routine_rejected = 0
@@ -80,6 +82,7 @@ class GameFeedService(QObject):
             if message.get('protocol') != 1 or message.get('saValidated') is not False:
                 raise ValueError('Unsupported helper contract')
             self.protocol_ready = True
+            self.boss_telemetry = message.get('bossTelemetry') == 1
         elif kind == 'event':
             if not self.protocol_ready:
                 raise ValueError('Missing helper handshake')

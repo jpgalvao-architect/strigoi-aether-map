@@ -33,3 +33,8 @@ PET-PROTOCOL-NOTICE.md. Reject complete snapshots on duplicate IDs,
 truncation, oversized lists, or out-of-range fields; count rejected pet
 records separately from damage. The bridge forwards only typed pet fields
 and counters. No packet recording, injection, or network transmission is added.
+
+2026-11-30 boss intelligence: RemainHp now requires the complete 64-bit value.
+The v1 bridge also forwards typed HP, battle state and boss time-limit events
+that the vendored decoder already recognized. The self-test covers forwarding
+and the rejection of truncated HP with clearly synthetic data.

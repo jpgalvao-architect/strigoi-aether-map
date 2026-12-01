@@ -919,8 +919,7 @@ public sealed class PacketParser
         if (!Wire.TryVarint(b, ref o, out var id) || !IsEntityId(id)) return;
         if (!Wire.TryVarint(b, ref o, out var kind) || kind != 2) return;
         if (!Wire.TryVarint(b, ref o, out _) || !Wire.TryVarint(b, ref o, out _)) return;
-        if (!Wire.TryU32(b, ref o, out var lo)) return;
-        Wire.TryU32(b, ref o, out var hi);
+        if (!Wire.TryU32(b, ref o, out var lo) || !Wire.TryU32(b, ref o, out var hi)) return;
         var hp = (long)hi << 32 | lo;
         if (hp is < 0 or > 10_000_000_000) return;
         Emit(new NpcHpEvent(TimeMs, id, hp, 0, IsNpc: true));
