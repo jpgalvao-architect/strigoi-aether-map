@@ -5,6 +5,58 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import { http, listen, publish, room, sample, sign, token } from './local-client.mjs';
+import { bossNotice, validBoss } from './boss-state.mjs';
+
+const bossState = () => ({
+  attempt: 1, npc: 42, boss: 'fixture', phase: null, status: 'engaged',
+  hp: 900, maximum: 1000, shield: null, current: null,
+  next: { id: 'test', confidence: 'predicted', in_ms: 1000 },
+  elapsed_ms: 4000, deadline_ms: null, partial: false,
+});
+
+test('boss v1 payload admits only anonymous state and expires by server age', () => {
+  const state = bossState();
+  assert.ok(validBoss({ schema: 1, state }));
+  assert.ok(validBoss({ schema: 1, state: null }));
+  assert.equal(validBoss({ schema: 1, state: { ...state, name: 'private' } }), false);
+  assert.equal(validBoss({ schema: 1, state: { ...state, hp: 1200 } }), false);
+  assert.equal(validBoss({ schema: 2, state }), false);
+  assert.equal(bossNotice(state, 1000, 8999).state.hp, 900);
+  assert.equal(bossNotice(state, 1000, 9000).state, null);
+});
+
+test('boss publication is publisher-only, bounded, restores state and leaves siege revisions alone', async t => {
+  const session = await room();
+  t.after(session.close);
+  const { path, reader, publisher } = session;
+  const siege = listen(path + '/watch', reader);
+  const boss = listen(path + '/boss-watch', reader);
+  t.after(siege.stop);
+  t.after(boss.stop);
+  assert.equal((await siege.next()).value.version, 0);
+  assert.equal((await boss.next()).value.state, null);
+  const put = (key, body) => http(path + '/boss', { key, method: 'PUT', body });
+  const payload = JSON.stringify({ schema: 1, state: bossState() });
+  assert.equal((await put(reader, payload)).status, 403);
+  assert.equal((await put(publisher, 'x'.repeat(2049))).status, 413);
+  assert.equal((await put(publisher, JSON.stringify({ schema: 1, state: { name: 'private' } }))).status, 422);
+  const start = performance.now();
+  assert.equal((await put(publisher, payload)).status, 200);
+  const published = (await boss.next()).value;
+  t.diagnostic(`Loopback PUT + WebSocket ${(performance.now() - start).toFixed(1)} ms`);
+  assert.equal(published.state.next.confidence, 'predicted');
+  assert.equal((await put(publisher, payload)).status, 429);
+  const recovered = listen(path + '/boss-watch', reader);
+  t.after(recovered.stop);
+  const snapshot = (await recovered.next()).value;
+  assert.equal(snapshot.version, published.version);
+  assert.equal(snapshot.state.hp, 900);
+  assert.ok(snapshot.age_ms >= 0);
+  assert.equal((await publish(session, sample('Siege unaffected'), 0)).status, 200);
+  const notice = (await siege.next()).value;
+  assert.equal(notice.type, 'version');
+  assert.equal(notice.version, 1);
+});
 
 test('deploy template includes current preset schema and SQLite binding', async () => {
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');

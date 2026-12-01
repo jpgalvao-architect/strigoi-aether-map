@@ -1,0 +1,4 @@
+# These licensed inputs are matched against byte-exact provenance manifests.
+/data-sources/community/** -text
+/data-sources/map-art/*-manifest.json -text
+/data-sources/object-sets/*.json -text
