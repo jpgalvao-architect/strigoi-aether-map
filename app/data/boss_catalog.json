@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "version": "2026.11.30-SA-draft",
+  "encounters": [
+    {
+      "id": "eternal-ludra",
+      "name": {
+        "pt_BR": "Ludra Eterno",
+        "en_US": "Eternal Ludra",
+        "es-419": "Ludra Eterno"
+      },
+      "instance": "Abyssal Forge: Ludra",
+      "game_versions": [
+        "Global · novembro de 2026"
+      ],
+      "validation": "documented",
+      "evidence": [
+        "https://aion2maps.com/guides/ludra/",
+        "https://aion2.grimvane.app/companion/bosses/eternal-ludra/",
+        "https://lounge.plaync.com/feed/87302?country=US&locale=en-US"
+      ],
+      "mechanics": [
+        {
+          "id": "ludra-first-board",
+          "name": {
+            "pt_BR": "Primeiro tabuleiro",
+            "en_US": "First board",
+            "es-419": "Primer tablero"
+          },
+          "instructions": {
+            "pt_BR": "Espalhe os círculos e reúna o grupo na casa azul quando ela aparecer.",
+            "en_US": "Spread the circles and regroup on the blue tile when it appears.",
+            "es-419": "Reparte los círculos y reúne al grupo en la casilla azul cuando aparezca."
+          },
+          "validation": "documented",
+          "evidence": [
+            "https://aion2maps.com/guides/ludra/"
+          ],
+          "severity": "critical"
+        },
+        {
+          "id": "ludra-second-board",
+          "name": {
+            "pt_BR": "Segundo tabuleiro",
+            "en_US": "Second board",
+            "es-419": "Segundo tablero"
+          },
+          "instructions": {
+            "pt_BR": "Observe os anéis e procure a casa azul indicada pelo encontro.",
+            "en_US": "Watch the rings and look for the blue tile shown by the encounter.",
+            "es-419": "Observa los anillos y busca la casilla azul indicada por el encuentro."
+          },
+          "validation": "documented",
+          "evidence": [
+            "https://aion2maps.com/guides/ludra/"
+          ],
+          "severity": "critical"
+        },
+        {
+          "id": "ludra-color-circles",
+          "name": {
+            "pt_BR": "Círculos por cor",
+            "en_US": "Color circles",
+            "es-419": "Círculos por color"
+          },
+          "instructions": {
+            "pt_BR": "Identifique a cor do seu vínculo e coordene sua entrada no círculo correspondente.",
+            "en_US": "Identify your tether color and coordinate entering the matching circle.",
+            "es-419": "Identifica el color de tu vínculo y coordina la entrada al círculo correspondiente."
+          },
+          "validation": "documented",
+          "evidence": [
+            "https://aion2maps.com/guides/ludra/"
+          ],
+          "severity": "critical"
+        }
+      ]
+    }
+  ]
+}

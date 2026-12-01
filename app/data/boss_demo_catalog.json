@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "version": "synthetic-1",
+  "encounters": [
+    {
+      "id": "training-golem",
+      "name": {
+        "pt_BR": "Golem de treino",
+        "en_US": "Training golem",
+        "es-419": "Gólem de práctica"
+      },
+      "instance": "Replay Lab",
+      "validation": "validated",
+      "evidence": [
+        "Fixture sintética de desenvolvimento"
+      ],
+      "npc_codes": [
+        999001
+      ],
+      "map_ids": [
+        9990
+      ],
+      "phases": [
+        {
+          "id": "first",
+          "name": {
+            "pt_BR": "Fase inicial",
+            "en_US": "Opening phase",
+            "es-419": "Fase inicial"
+          }
+        },
+        {
+          "id": "second",
+          "name": {
+            "pt_BR": "Segunda fase",
+            "en_US": "Second phase",
+            "es-419": "Segunda fase"
+          },
+          "below": 65
+        }
+      ],
+      "mechanics": [
+        {
+          "id": "training-pulse",
+          "name": {
+            "pt_BR": "Pulso de treino",
+            "en_US": "Training pulse",
+            "es-419": "Pulso de práctica"
+          },
+          "instructions": {
+            "pt_BR": "Afaste-se do centro.",
+            "en_US": "Move away from the center.",
+            "es-419": "Aléjate del centro."
+          },
+          "severity": "critical",
+          "validation": "validated",
+          "evidence": [
+            "Fixture sintética de desenvolvimento"
+          ],
+          "conditions": [
+            {
+              "kind": "after_engage",
+              "delay_ms": 9500
+            }
+          ],
+          "confirm_skills": [
+            99001
+          ]
+        },
+        {
+          "id": "training-wave",
+          "name": {
+            "pt_BR": "Onda de treino",
+            "en_US": "Training wave",
+            "es-419": "Onda de práctica"
+          },
+          "instructions": {
+            "pt_BR": "Espere a onda passar.",
+            "en_US": "Wait for the wave.",
+            "es-419": "Espera a que pase la ola."
+          },
+          "validation": "validated",
+          "evidence": [
+            "Fixture sintética de desenvolvimento"
+          ],
+          "phase": "second",
+          "conditions": [
+            {
+              "kind": "hp_threshold",
+              "below": 45
+            },
+            {
+              "kind": "after_mechanic",
+              "mechanic": "training-pulse",
+              "delay_ms": 4000
+            }
+          ],
+          "confirm_skills": [
+            99002
+          ]
+        }
+      ]
+    }
+  ]
+}

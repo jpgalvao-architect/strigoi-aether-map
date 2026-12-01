@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "events": [
+    {
+      "at": 0,
+      "kind": "zone",
+      "value": 9990
+    },
+    {
+      "at": 30,
+      "kind": "seen",
+      "actor": 1,
+      "value": 999001,
+      "maximum": 1000000
+    },
+    {
+      "at": 500,
+      "kind": "engaged",
+      "actor": 1
+    },
+    {
+      "at": 560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 1000000
+    },
+    {
+      "at": 1560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 960000
+    },
+    {
+      "at": 2560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 920000
+    },
+    {
+      "at": 3560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 870000
+    },
+    {
+      "at": 4560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 830000
+    },
+    {
+      "at": 5560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 770000
+    },
+    {
+      "at": 6560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 720000
+    },
+    {
+      "at": 7560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 670000
+    },
+    {
+      "at": 8560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 630000
+    },
+    {
+      "at": 9560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 590000
+    },
+    {
+      "at": 10000,
+      "kind": "cast",
+      "actor": 1,
+      "value": 99001
+    },
+    {
+      "at": 10560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 550000
+    },
+    {
+      "at": 11560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 510000
+    },
+    {
+      "at": 12560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 470000
+    },
+    {
+      "at": 13560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 430000
+    },
+    {
+      "at": 13900,
+      "kind": "cast",
+      "actor": 1,
+      "value": 99002
+    },
+    {
+      "at": 14560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 380000
+    },
+    {
+      "at": 15560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 290000
+    },
+    {
+      "at": 16560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 220000
+    },
+    {
+      "at": 17560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 140000
+    },
+    {
+      "at": 18560,
+      "kind": "hp",
+      "actor": 1,
+      "value": 80000
+    },
+    {
+      "at": 19900,
+      "kind": "death",
+      "actor": 1
+    }
+  ],
+  "markers": [
+    {
+      "at": 5000,
+      "kind": "predicted",
+      "id": "training-pulse",
+      "due": 10000
+    },
+    {
+      "at": 8560,
+      "kind": "phase",
+      "id": "second"
+    },
+    {
+      "at": 10000,
+      "kind": "confirmed",
+      "id": "training-pulse"
+    },
+    {
+      "at": 11560,
+      "kind": "estimated",
+      "id": "training-wave",
+      "due": 14000
+    },
+    {
+      "at": 13900,
+      "kind": "confirmed",
+      "id": "training-wave"
+    },
+    {
+      "at": 19900,
+      "kind": "defeated"
+    }
+  ]
+}
