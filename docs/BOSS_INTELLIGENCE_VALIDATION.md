@@ -35,6 +35,12 @@ As alocações acima são do Python durante uma reprodução instrumentada. Mem�
 
 A suíte Python inclui os testes anteriores de atlas, detecção, anéis, labels, pins, desenhos, presets, importações, rotas, sonar, localização, live sync e instalação. Os arquivos licenciados com checksums são mantidos byte a byte também em checkouts Windows. O runtime empacotado usa o mesmo fluxo PyInstaller e o mesmo instalador NSIS transacional da base.
 
+- Suíte Python no Windows com Qt offscreen, **433 passaram e 2 foram pulados**. O baseline teve 423 aprovados e os mesmos 2 skips.
+- O helper transacional aprovou instalação limpa em pasta isolada, atualização, app em execução, arquivo bloqueado, acesso negado, conteúdo corrompido, rollback e nova tentativa.
+- O bundle do Worker compilou. No Miniflare, as duas verificações de schema passaram. Quatro casos HTTP/WSS e o teste de hibernação ficaram bloqueados por HTTP 503 na infraestrutura local antes da criação da sala.
+- O adaptador SQLite de teste executou o código do Durable Object e passou autorização de publicador, tamanho e forma do payload, reabertura do registro, limite de publicação, independência da revisão de siege e remoção de estado. O trecho local medido levou 1,88 ms em uma única execução. A medição do WebSocket e de hibernação real continua pendente.
+- O compilador NSIS retornou WinError 623 neste Windows. A entrega usa o ZIP portátil do payload congelado, com conteúdo e SHA-256 verificados. **Abrir-Homologacao.cmd** inicia o app com um perfil de preferências próprio em `%LOCALAPPDATA%\Azphelumbra-BIE-Homologacao`.
+
 Para repetir no Windows:
 
 ```powershell
@@ -44,4 +50,4 @@ python -m pytest -q
 
 Para repetir as verificações do worker, instale as dependências fixadas de `backend/live-sync`, gere o bundle com `wrangler deploy --dry-run --outdir .wrangler/bench-bundle` e use `node serve-local.mjs 8976` com `npm test` e `node --test hibernation.test.mjs`. As rotas de chefes usam fixtures no mesmo namespace SQLite e cobrem autorização, limites, recuperação, revogação e independência de siege. O ambiente Windows gerenciado pode impedir a criação do Durable Object temporário. Use um ambiente local descartável com o runtime de testes compatível para repetir essa etapa.
 
-A instalação completa, o rollback e a desinstalação do setup sobre um perfil limpo são cobertos pelo procedimento do pipeline Windows. Este perfil de uso diário foi usado somente para smoke do payload com diretório de dados isolado e fixtures de falha do helper de instalação.
+A instalação completa e a desinstalação do setup sobre um perfil limpo são cobertas pelo procedimento do pipeline Windows. Os testes locais usaram um diretório de dados isolado para o smoke do payload e diretórios descartáveis para os cenários de falha do helper.
