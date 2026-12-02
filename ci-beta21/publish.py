@@ -21,7 +21,7 @@ def git(*args):
 
 
 def gh(*args):
-    return subprocess.check_output(["gh", *args], cwd=SOURCE, text=True).strip()
+    return subprocess.check_output(["gh", *args], cwd=SOURCE, encoding="utf-8").strip()
 
 
 def api(*args):
@@ -91,7 +91,9 @@ paths = [setup, portable, source, checksums, manifest]
 all_files = files + [file_info(path) for path in (checksums, manifest)]
 notes = Path(__file__).resolve().with_name("release-notes.md")
 
-git("push", "origin", f"{REVISION}:refs/tags/{TAG}")
+tag_ref = api(f"repos/{REPOSITORY}/git/refs", "--method", "POST",
+              "-f", f"ref=refs/tags/{TAG}", "-f", f"sha={REVISION}")
+assert tag_ref["ref"] == f"refs/tags/{TAG}" and tag_ref["object"]["sha"] == REVISION
 print(f"Tagged source commit {REVISION}", flush=True)
 print(gh("release", "create", TAG, *(str(path) for path in paths),
          "--repo", REPOSITORY, "--verify-tag", "--draft", "--prerelease", "--latest=false",

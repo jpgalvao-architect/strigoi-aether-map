@@ -25,10 +25,12 @@ jobs:
       - name: Check out the exact release source
         run: |
           $revision = '5093643cd3ef4757ec315c8c245e7ae6e2e2ec14'
-          if ((git rev-parse HEAD^) -ne $revision) { throw 'Unexpected beta.21 source commit' }
+          git merge-base --is-ancestor $revision HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected beta.21 source commit' }
           $source = Join-Path $env:RUNNER_TEMP 'beta21-source'
           git -c core.autocrlf=false worktree add --detach $source $revision
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C $source rev-parse HEAD) -ne $revision) { throw 'Checked out the wrong release source' }
           "AZP_SOURCE=$source" >> $env:GITHUB_ENV
           "AZP_REVISION=$revision" >> $env:GITHUB_ENV
           "AZP_BUILD=$(Join-Path $env:RUNNER_TEMP 'beta21-build')" >> $env:GITHUB_ENV
