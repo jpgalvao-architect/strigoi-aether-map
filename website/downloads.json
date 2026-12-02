@@ -1,26 +1,26 @@
 {
   "prerelease": true,
   "repository": "jpgalvao-architect/strigoi-aether-map",
-  "version": "0.10.0-beta.20",
-  "tag": "v0.10.0-beta.20",
-  "published_at": "2026-12-01T20:09:46Z",
-  "previous_tag": "v0.10.0-beta.19",
-  "release_url": "https://github.com/jpgalvao-architect/strigoi-aether-map/releases/tag/v0.10.0-beta.20",
+  "version": "0.10.0-beta.21",
+  "tag": "v0.10.0-beta.21",
+  "published_at": "2026-12-02T01:01:21Z",
+  "previous_tag": "v0.10.0-beta.20",
+  "release_url": "https://github.com/jpgalvao-architect/strigoi-aether-map/releases/tag/v0.10.0-beta.21",
   "files": [
     {
-      "file": "StrigoiAetherMap-Setup-0.10.0-beta.20.exe",
-      "bytes": 303214094,
-      "sha256": "f7cbf4d0d58485399581bb739ef0185483a4cd7fa33a715ffd95e23d1f0e01c0"
+      "file": "StrigoiAetherMap-Setup-0.10.0-beta.21.exe",
+      "bytes": 303220043,
+      "sha256": "b15054eb479546d7835f2a35324255cad6742ed9921090d6d24a58f6318d8c9b"
     },
     {
-      "file": "Azphelumbra-0.10.0-beta.20-windows-x64.zip",
-      "bytes": 287876767,
-      "sha256": "6cb02c5950a09cedf136b99f4fa262e6a885ccb95cdb49d2bd3cee4a705839c1"
+      "file": "Azphelumbra-0.10.0-beta.21-windows-x64.zip",
+      "bytes": 287883027,
+      "sha256": "5ce90aef481b0b7321c5b3a6a00625821f7b4aa7570a7a7804c3604ccdbf41a2"
     },
     {
       "file": "strigoi-aether-map-source.zip",
-      "bytes": 88206225,
-      "sha256": "a9e8ebd3d11509167735a5f3d7484e48a6229c909a1e43bf14ad2199d1895d8e"
+      "bytes": 88211865,
+      "sha256": "0add3089adf9611cdf83e51f38b9404238407067d02e93e1decb0c6c780e8829"
     }
   ]
 }
